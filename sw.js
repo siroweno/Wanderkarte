@@ -1,0 +1,13 @@
+// Hält die App und schon angesehene Kartenteile für Funklöcher bereit. Lädt nichts im Voraus.
+const V='wk-18',K='kacheln',T='wege-7',MAX=2500,APP=['./','index.html','app.css','app.js','touren.js','planer.js','reise.js','data/fluege.json','karte.js','gebiete.js','stil.js','relief.js','hoehen.js','papier-werk.js','gestein.js','wege.js','lib/maplibre-gl.js','lib/maplibre-gl-worker.js','lib/maplibre-gl.css','lib/contour.js','lib/pmtiles.js','t/da.json','p/da.json','data/regeln.json','data/laender.json','data/m.json','data/routen.json','f/Regular.woff2','f/SemiBold.woff2','f/Bold.woff2',...['Regular','SemiBold','Bold','Italic','SemiBoldItalic'].flatMap(s=>['0-255','256-511'].map(b=>`g/${s}/${b}.pbf`))];
+self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(APP.map(u=>new Request(u,{cache:'no-cache'})))).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>![V,K,T,'wege','hoehe','relief'].includes(n)).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
+let n=0;const auf=async()=>{const c=await caches.open(K),k=await c.keys();for(const r of k.slice(0,Math.max(0,k.length-MAX)))await c.delete(r)};
+// Kacheln: erst Speicher, nach zwei Wochen neu holen. OpenFreeMap hat das Datum in der Adresse, für den Speicher zählt nur die Kachel
+const kachel=(e,k)=>caches.open(K).then(async c=>{const h=await c.match(k),alt=h&&Date.now()-Date.parse(h.headers.get('date')||0)>12096e5;if(h&&!alt)return h;try{const r=await fetch(e.request);if(r.ok){c.put(k,r.clone());if(++n%80===0)e.waitUntil(auf())}return r}catch(x){if(h)return h;throw x}});
+const netzZuerst=(e,s,k)=>caches.open(s).then(async c=>{try{const r=await fetch(e.request);if(r.ok)c.put(k,r.clone());return r}catch(x){const h=await c.match(k,{ignoreSearch:true})||(s===V&&e.request.mode==='navigate'&&await c.match('index.html'));if(h)return h;throw x}});
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin===location.origin&&u.pathname.startsWith('/api/'))return;
+ if(u.host==='tiles.openfreemap.org'){const m=u.pathname.match(/^\/planet\/[^/]+\/(\d+\/\d+\/\d+)\.pbf$/);e.respondWith(m?kachel(e,'https://tiles.openfreemap.org/planet/'+m[1]+'.pbf'):netzZuerst(e,K,u.origin+u.pathname))}
+ else if(/^tile\.(openmaps\.fr|opentopomap\.org)$/.test(u.host))e.respondWith(kachel(e,e.request));
+ else if(u.origin===location.origin){const fest=/\/(data|lib|f|g|t|p)\//.test(u.pathname);if(!fest)return e.respondWith(netzZuerst(e,V,e.request));
+  e.respondWith(caches.open(/\.bin$/.test(u.pathname)?T:V).then(async c=>{const h=await c.match(e.request);if(h)return h;const r=await fetch(e.request);if(r.ok)c.put(e.request,r.clone());return r}))}});

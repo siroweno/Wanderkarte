@@ -1,0 +1,16 @@
+# Die App liegt fertig im Hauptordner, es gibt keinen Build. netlify/functions enthält den Online-Speicher für Touren.
+[build]
+  publish = "."
+[functions]
+  directory = "netlify/functions"
+# Bauteile nicht als Datei ausliefern
+[[redirects]]
+  from = "/netlify/*"
+  to = "/"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/netlify.toml"
+  to = "/"
+  status = 404
+  force = true
